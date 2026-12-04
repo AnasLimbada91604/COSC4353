@@ -16,6 +16,12 @@ const advising = {
 };
 const financialAid = { id: 2, name: "Financial Aid", description: "Aid questions", isOpen: true };
 const registrar = { id: 3, name: "Registrar", description: "Records", isOpen: false };
+const studentAccounts = {
+  id: 4,
+  name: "Student Accounts",
+  description: "Billing and payment questions",
+  isOpen: true,
+};
 
 const inAdvising = {
   inQueue: true,
@@ -29,7 +35,7 @@ function mockApi({ status = { inQueue: false } } = {}) {
   api.mockImplementation(async (path, options) => {
     switch (path) {
       case "/queue/services":
-        return { services: [advising, financialAid, registrar] };
+        return { services: [advising, financialAid, registrar, studentAccounts] };
       case "/queue/status":
         return status;
       case "/queue/1/estimate":
@@ -41,6 +47,10 @@ function mockApi({ status = { inQueue: false } } = {}) {
         };
       case "/queue/2/estimate":
         return { serviceId: 2, peopleInLine: 7, minutesPerPerson: 20, estimatedWaitMinutes: 160 };
+      case "/queue/3/estimate":
+        return { serviceId: 3, isOpen: false, peopleInLine: 2, minutesPerPerson: 10, estimatedWaitMinutes: 30 };
+      case "/queue/4/estimate":
+        return { serviceId: 4, peopleInLine: 5, minutesPerPerson: 15, estimatedWaitMinutes: 90 };
       case "/queue/join":
         expect(options).toEqual({ method: "POST", body: { serviceId: 1 } });
         peopleInLine += 1;
@@ -68,16 +78,22 @@ describe("Join Queue", () => {
     api.mockReset();
   });
 
-  test("loads open services from the API and names the closed ones", async () => {
+  test("lists every queue and marks the closed ones", async () => {
     mockApi();
 
     renderJoinQueue();
 
     expect(await screen.findByRole("option", { name: "Academic Advising" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Financial Aid" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "Registrar" })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Registrar (closed)" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Student Accounts" })).toBeInTheDocument();
+    expect(screen.getAllByRole("option")).toHaveLength(4);
     expect(screen.getByText(/Closed right now: Registrar/)).toBeInTheDocument();
     expect(api).toHaveBeenCalledWith("/queue/services");
+
+    userEvent.selectOptions(screen.getByLabelText("Service"), "3");
+    expect(await screen.findByText(/This queue is closed, so you can't join it right now/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Join queue" })).not.toBeInTheDocument();
   });
 
   test("shows the saved line length and wait for the selected service", async () => {

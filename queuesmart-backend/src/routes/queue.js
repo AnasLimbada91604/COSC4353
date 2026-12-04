@@ -37,6 +37,7 @@ function buildStatus(found, now = new Date()) {
 
 // admin view needed for qm screen
 function adminQueueView(service) {
+  const { minutesPerPerson } = minutesPerPersonFor(service);
   const queue = getQueue(service.id).map((entry, index) => {
     const user = entry.userId === null ? null : findById(entry.userId);
     return {
@@ -49,6 +50,7 @@ function adminQueueView(service) {
   });
   return {
     service: { id: service.id, name: service.name, duration: service.duration },
+    minutesPerPerson,
     queue,
   };
 }

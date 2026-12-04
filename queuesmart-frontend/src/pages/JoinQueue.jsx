@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import QuickActionButton from "../components/QuickActionButton";
 import { api } from "../api";
@@ -17,10 +17,12 @@ function JoinQueue() {
   const [notice, setNotice] = useState("");
   const [confirmingLeave, setConfirmingLeave] = useState(false);
   const [busy, setBusy] = useState(false);
+  const selectedIdRef = useRef(selectedId);
+  selectedIdRef.current = selectedId;
 
-  const openServices = services.filter((service) => service.isOpen);
   const closedServices = services.filter((service) => !service.isOpen);
-  const selected = openServices.find((service) => service.id === selectedId);
+  const selected = services.find((service) => service.id === selectedId) ?? null;
+  const selectedIsClosed = Boolean(selected && !selected.isOpen);
 
   const loadPage = useCallback(async () => {
     try {
@@ -28,17 +30,18 @@ function JoinQueue() {
         api("/queue/services"),
         api("/queue/status"),
       ]);
-      const list = servicesFrom(servicesData);
+      const list = servicesFrom(servicesData).map((service) => ({
+        ...service,
+        id: Number(service.id),
+      }));
       setServices(list);
       setStatus(statusData);
       setError("");
 
-      const open = list.filter((service) => service.isOpen);
-      const preferred = [
-        location.state?.serviceId,
-        statusData.service?.id,
-      ].find((id) => open.some((service) => service.id === id));
-      setSelectedId((current) => current ?? preferred ?? open[0]?.id ?? null);
+      const preferred = [location.state?.serviceId, statusData.service?.id]
+        .map((id) => Number(id))
+        .find((id) => Number.isInteger(id) && list.some((service) => service.id === id));
+      setSelectedId((current) => current ?? preferred ?? list[0]?.id ?? null);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -64,6 +67,7 @@ function JoinQueue() {
   }, [selectedId]);
 
   async function handleJoin() {
+    if (selectedId == null || selectedIsClosed) return;
     setBusy(true);
     setNotice("");
     try {
@@ -77,10 +81,25 @@ function JoinQueue() {
           `You joined ${joined.service.name}.`,
       );
       setError("");
-      // The line just got longer, so refresh the estimate.
-      setEstimate(await api(`/queue/${selectedId}/estimate`));
+      // The line just got longer, so refresh the estimate for the queue they joined.
+      const joinedId = selectedId;
+      const nextEstimate = await api(`/queue/${joinedId}/estimate`);
+      setEstimate((current) => (selectedIdRef.current === joinedId ? nextEstimate : current));
     } catch (err) {
       setError(err.message);
+      if (/closed/i.test(err.message)) {
+        try {
+          const servicesData = await api("/queue/services");
+          setServices(
+            servicesFrom(servicesData).map((service) => ({
+              ...service,
+              id: Number(service.id),
+            })),
+          );
+        } catch {
+          // The join error is already on screen.
+        }
+      }
     } finally {
       setBusy(false);
     }
@@ -96,8 +115,11 @@ function JoinQueue() {
       setNotice(`You left the ${leftName} queue.`);
       setError("");
       // The line just got shorter, so refresh the estimate.
-      if (selectedId != null)
-        setEstimate(await api(`/queue/${selectedId}/estimate`));
+      if (selectedId != null) {
+        const leftServiceId = selectedId;
+        const nextEstimate = await api(`/queue/${leftServiceId}/estimate`);
+        setEstimate((current) => (selectedIdRef.current === leftServiceId ? nextEstimate : current));
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -115,6 +137,10 @@ function JoinQueue() {
   }
 
   const inQueue = Boolean(status?.inQueue);
+  const inThisQueue = Boolean(
+    inQueue && selected && Number(status.service?.id) === selected.id,
+  );
+  const inAnotherQueue = Boolean(inQueue && selected && !inThisQueue);
 
   return (
     <main>
@@ -166,53 +192,59 @@ function JoinQueue() {
       )}
 
       <h2>Choose a service</h2>
-      {!selected ? (
-        <p>No services are open right now. Check back later.</p>
+      {services.length === 0 ? (
+        <p>No services are available right now. Check back later.</p>
       ) : (
         <>
           <label htmlFor="join-service">Service</label>
           <select
             id="join-service"
-            value={selectedId}
+            value={selectedId ?? ""}
             onChange={(event) => setSelectedId(Number(event.target.value))}
           >
-            {openServices.map((service) => (
+            {services.map((service) => (
               <option key={service.id} value={service.id}>
-                {service.name}
+                {service.isOpen ? service.name : `${service.name} (closed)`}
               </option>
             ))}
           </select>
 
-          <h3>{selected.name}</h3>
-          <p>{selected.description}</p>
-          {estimate && estimate.serviceId === selected.id ? (
+          {selected && (
             <>
-              <p>People in line: {estimate.peopleInLine}</p>
-              <p>Average time per person: {estimate.minutesPerPerson} min</p>
-              <p>
-                Estimated wait if you join now:{" "}
-                {formatWait(estimate.estimatedWaitMinutes)}
-              </p>
-            </>
-          ) : (
-            <p>Checking the wait time...</p>
-          )}
+              <h3>{selected.name}</h3>
+              <p>{selected.description}</p>
+              {estimate && estimate.serviceId === selected.id ? (
+                <>
+                  <p>People in line: {estimate.peopleInLine}</p>
+                  <p>Average time per person: {estimate.minutesPerPerson} min</p>
+                  {selectedIsClosed ? (
+                    <p>This queue is closed, so you can't join it right now.</p>
+                  ) : inThisQueue ? null : (
+                    <p>
+                      Estimated wait if you join now:{" "}
+                      {formatWait(estimate.estimatedWaitMinutes)}
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p>Checking the wait time...</p>
+              )}
 
-          {!inQueue && (
-            <QuickActionButton
-              label="Join queue"
-              onClick={handleJoin}
-              disabled={busy}
-            />
-          )}
-          {inQueue && status.service.id === selected.id && (
-            <p>You're already in this queue.</p>
-          )}
-          {inQueue && status.service.id !== selected.id && (
-            <p>
-              You can be in one queue at a time. Leave {status.service.name} to
-              join this one.
-            </p>
+              {!inQueue && !selectedIsClosed && (
+                <QuickActionButton
+                  label="Join queue"
+                  onClick={handleJoin}
+                  disabled={busy}
+                />
+              )}
+              {inThisQueue && <p>You're already in this queue.</p>}
+              {inAnotherQueue && !selectedIsClosed && (
+                <p>
+                  You can be in one queue at a time. Leave {status.service.name} to
+                  join this one.
+                </p>
+              )}
+            </>
           )}
         </>
       )}

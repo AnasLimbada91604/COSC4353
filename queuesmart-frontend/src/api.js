@@ -4,13 +4,32 @@ export function saveToken(token) {
   localStorage.setItem(TOKEN_KEY, token);
 }
 
+export function getToken() {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function getRole() {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const segment = token.split(".")[1];
+    if (!segment) return null;
+    const normalized = segment.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+    const payload = JSON.parse(atob(padded));
+    return payload.role === "admin" || payload.role === "user" ? payload.role : null;
+  } catch {
+    return null;
+  }
+}
+
 export function clearToken() {
   localStorage.removeItem(TOKEN_KEY);
 }
 
 export async function api(path, { method = "GET", body } = {}) {
   const headers = {};
-  const token = localStorage.getItem(TOKEN_KEY);
+  const token = getToken();
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }
@@ -37,7 +56,7 @@ export async function api(path, { method = "GET", body } = {}) {
 
 export async function downloadReport(path) {
   const headers = {};
-  const token = localStorage.getItem(TOKEN_KEY);
+  const token = getToken();
   if (token) {
     headers.Authorization = `Bearer ${token}`;
   }

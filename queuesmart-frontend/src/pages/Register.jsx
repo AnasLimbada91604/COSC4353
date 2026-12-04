@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api } from "../api";
+import { api, saveToken } from "../api";
 
 const MIN_PASSWORD_LENGTH = 8;
 const MAX_NAME_LENGTH = 100;
@@ -10,6 +10,7 @@ function Register() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState("user");
   const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -47,16 +48,22 @@ function Register() {
 
     setIsSubmitting(true);
     try {
+      const account = {
+        fullName: fullName.trim(),
+        email: email.trim(),
+        password,
+        role,
+      };
       await api("/auth/register", {
         method: "POST",
-        body: {
-          fullName: fullName.trim(),
-          email: email.trim(),
-          password,
-          role: "user",
-        },
+        body: account,
       });
-      navigate("/login");
+      const session = await api("/auth/login", {
+        method: "POST",
+        body: { email: account.email, password: account.password },
+      });
+      saveToken(session.token);
+      navigate(session.user.role === "admin" ? "/admin" : "/dashboard");
     } catch (error) {
       if (error.errors) {
         setErrors(Object.fromEntries(error.errors.map((item) => [item.field, item.message])));
@@ -69,7 +76,7 @@ function Register() {
   }
 
   return (
-    <main>
+    <main className="panel">
       <h1>Register</h1>
       <form onSubmit={handleSubmit} noValidate>
         <div>
@@ -111,6 +118,18 @@ function Register() {
             aria-describedby={errors.password ? "register-password-error" : undefined}
           />
           {errors.password && <p id="register-password-error">{errors.password}</p>}
+        </div>
+        <div>
+          <label htmlFor="register-role">Account type</label>
+          <select
+            id="register-role"
+            name="role"
+            value={role}
+            onChange={(event) => setRole(event.target.value)}
+          >
+            <option value="user">User account</option>
+            <option value="admin">Admin account</option>
+          </select>
         </div>
         {errors.form && <p role="alert">{errors.form}</p>}
         <button type="submit" disabled={isSubmitting}>

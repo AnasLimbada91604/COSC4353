@@ -6,6 +6,7 @@ import Register from "./Register";
 
 jest.mock("../api", () => ({
   api: jest.fn(),
+  saveToken: jest.fn(),
 }));
 
 function renderRegister() {
@@ -14,6 +15,8 @@ function renderRegister() {
       <Routes>
         <Route path="/register" element={<Register />} />
         <Route path="/login" element={<h1>Login</h1>} />
+        <Route path="/dashboard" element={<h1>User Dashboard</h1>} />
+        <Route path="/admin" element={<h1>Admin Dashboard</h1>} />
       </Routes>
     </MemoryRouter>
   );
@@ -52,8 +55,8 @@ describe("Register", () => {
     expect(api).not.toHaveBeenCalled();
   });
 
-  test("registers a user and opens the login screen", async () => {
-    api.mockResolvedValue({
+  test("registers a user and opens the user dashboard", async () => {
+    api.mockResolvedValueOnce({
       user: {
         id: 1,
         fullName: "Alex Student",
@@ -61,19 +64,53 @@ describe("Register", () => {
         role: "user",
       },
     });
+    api.mockResolvedValueOnce({
+      token: "user-token",
+      user: { id: 1, email: "alex@queuesmart.edu", role: "user" },
+    });
     renderRegister();
     await fillAccount();
 
     await userEvent.click(screen.getByRole("button", { name: "Register" }));
 
-    await waitFor(() => expect(screen.getByRole("heading", { name: "Login" })).toBeInTheDocument());
-    expect(api).toHaveBeenCalledWith("/auth/register", {
+    await waitFor(() => expect(screen.getByRole("heading", { name: "User Dashboard" })).toBeInTheDocument());
+    expect(api).toHaveBeenNthCalledWith(1, "/auth/register", {
       method: "POST",
       body: {
         fullName: "Alex Student",
         email: "alex@queuesmart.edu",
         password: "password123",
         role: "user",
+      },
+    });
+    expect(api).toHaveBeenNthCalledWith(2, "/auth/login", {
+      method: "POST",
+      body: { email: "alex@queuesmart.edu", password: "password123" },
+    });
+  });
+
+  test("registers an admin and opens the admin dashboard", async () => {
+    api.mockResolvedValueOnce({
+      user: { id: 2, email: "alex@queuesmart.edu", role: "admin" },
+    });
+    api.mockResolvedValueOnce({
+      token: "admin-token",
+      user: { id: 2, email: "alex@queuesmart.edu", role: "admin" },
+    });
+    renderRegister();
+    await fillAccount();
+    await userEvent.selectOptions(screen.getByLabelText("Account type"), "admin");
+
+    await userEvent.click(screen.getByRole("button", { name: "Register" }));
+
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Admin Dashboard" })).toBeInTheDocument());
+    expect(api).toHaveBeenNthCalledWith(1, "/auth/register", {
+      method: "POST",
+      body: {
+        fullName: "Alex Student",
+        email: "alex@queuesmart.edu",
+        password: "password123",
+        role: "admin",
       },
     });
   });

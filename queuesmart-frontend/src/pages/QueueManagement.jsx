@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { priorityOptions } from "../data/priorities";
+import { formatWait } from "../queueDisplay";
 import "./QueueManagement.css";
 
 function formatJoinedAt(isoString) {
@@ -19,10 +20,12 @@ function QueueManagement() {
     const [selectedServiceId, setSelectedServiceId] = useState(null);
     const [serviceInfo, setServiceInfo] = useState(null);
     const [queue, setQueue] = useState([]);
+    const [minutesPerPerson, setMinutesPerPerson] = useState(null);
     const [notice, setNotice] = useState("");
     const [error, setError] = useState("");
     const [isBusy, setIsBusy] = useState(false);
     const [lastUpdated, setLastUpdated] = useState(null);
+    const requestRef = useRef(0);
 
     // double-check with the admin
     const [confirmingId, setConfirmingId] = useState(null);
@@ -52,19 +55,27 @@ function QueueManagement() {
     // fetch the selected service's line from the backend
     const loadQueue = useCallback(async () => {
         if (selectedServiceId === null) return;
+        const requestId = ++requestRef.current;
+        const serviceId = selectedServiceId;
         try {
-            const data = await api(`/queue/${selectedServiceId}`);
+            const data = await api(`/queue/${serviceId}`);
+            if (requestId !== requestRef.current) return;
             setServiceInfo(data.service);
+            setMinutesPerPerson(data.minutesPerPerson ?? data.service.duration);
             setQueue(data.queue);
             setLastUpdated(new Date());
             setError("");
         } catch (err) {
+            if (requestId !== requestRef.current) return;
             handleError(err);
         }
     }, [selectedServiceId, handleError]);
 
-    // reload whenever a different service is picked
+    // reload whenever a different service is picked, and drop the previous line immediately
     useEffect(() => {
+        setQueue([]);
+        setServiceInfo(null);
+        setMinutesPerPerson(null);
         loadQueue();
     }, [loadQueue]);
 
@@ -86,12 +97,17 @@ function QueueManagement() {
     async function runAction(request, successNotice) {
         setIsBusy(true);
         clearPrompts();
+        const requestId = ++requestRef.current;
         try {
             const data = await request();
+            if (requestId !== requestRef.current) return;
+            if (data.minutesPerPerson != null) setMinutesPerPerson(data.minutesPerPerson);
             setQueue(data.queue);
+            setLastUpdated(new Date());
             setNotice(successNotice);
             setError("");
         } catch (err) {
+            if (requestId !== requestRef.current) return;
             handleError(err);
         } finally {
             setIsBusy(false);
@@ -100,12 +116,14 @@ function QueueManagement() {
 
     // serve returns only who was served, so reload the line afterward
     async function serveNext() {
-        if (queue.length === 0) return;
+        if (serviceInfo?.id !== selectedServiceId || queue.length === 0) return;
         const next = queue[0];
+        const serviceId = selectedServiceId;
         setIsBusy(true);
         clearPrompts();
+        requestRef.current += 1;
         try {
-            await api(`/queue/${selectedServiceId}/serve`, { method: "POST" });
+            await api(`/queue/${serviceId}/serve`, { method: "POST" });
             setNotice(`Now serving ${next.name}.`);
             await loadQueue();
         } catch (err) {
@@ -175,6 +193,10 @@ function QueueManagement() {
         );
     }
 
+    const lineReady = serviceInfo !== null && serviceInfo.id === selectedServiceId;
+    const selectedService = services.find((item) => item.id === selectedServiceId);
+    const pace = minutesPerPerson ?? serviceInfo?.duration ?? 0;
+
     return (
         <main>
             <h1>Queue Management</h1>
@@ -184,32 +206,43 @@ function QueueManagement() {
             <select
                 id="queue-service"
                 value={selectedServiceId ?? ""}
+                disabled={isBusy}
                 onChange={(event) => {
+                    requestRef.current += 1;
                     setSelectedServiceId(Number(event.target.value));
+                    setServiceInfo(null);
+                    setQueue([]);
+                    setMinutesPerPerson(null);
                     setNotice("");
                     clearPrompts();
                 }}
             >
                 {services.map((item) => (
-                    <option key={item.id} value={item.id}>{item.name}</option>
+                    <option key={item.id} value={item.id}>
+                        {item.isOpen === false ? `${item.name} (closed)` : item.name}
+                    </option>
                 ))}
             </select>
 
-            {serviceInfo && (
+            {lineReady && (
                 <>
                     <h2>{serviceInfo.name}: {queue.length} in line</h2>
+                    {selectedService?.isOpen === false && (
+                        <p>This queue is closed. People already waiting can still be served or removed.</p>
+                    )}
                     {lastUpdated && (
                         <p className="queueEntryMeta">
                             Live from the database, updated {lastUpdated.toLocaleTimeString()}
                         </p>
                     )}
-                    <p>Estimated wait for the last person: {Math.max(0, (queue.length - 1) * serviceInfo.duration)} min</p>
+                    <p>Estimated wait for the last person: {formatWait(queue.length * pace)}</p>
                 </>
             )}
 
-            {queue.length === 0 && <p>No one is waiting.</p>}
+            {!lineReady && selectedServiceId !== null && !error && <p>Loading queue...</p>}
+            {lineReady && queue.length === 0 && <p>No one is waiting.</p>}
             {notice && <p role="status">{notice}</p>}
-            <button type="button" onClick={serveNext} disabled={queue.length === 0 || isBusy}>
+            <button type="button" onClick={serveNext} disabled={!lineReady || queue.length === 0 || isBusy}>
                 Serve next
             </button>
 

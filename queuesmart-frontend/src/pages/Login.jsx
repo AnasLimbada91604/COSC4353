@@ -44,7 +44,7 @@ function Login() {
   }
 
   return (
-    <main>
+    <main className="panel">
       <h1>Login</h1>
       <form onSubmit={handleSubmit} noValidate>
         <div>

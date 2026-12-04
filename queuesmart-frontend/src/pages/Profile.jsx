@@ -92,7 +92,7 @@ function Profile() {
 
   if (status === "loading") {
     return (
-      <main>
+      <main className="panel">
         <h1>Profile</h1>
         <p>Loading your profile...</p>
       </main>
@@ -101,7 +101,7 @@ function Profile() {
 
   if (status === "signed-out") {
     return (
-      <main>
+      <main className="panel">
         <h1>Profile</h1>
         <p>
           <Link to="/login">Log in</Link> to view your profile.
@@ -112,7 +112,7 @@ function Profile() {
 
   if (status === "error") {
     return (
-      <main>
+      <main className="panel">
         <h1>Profile</h1>
         <p role="alert">{loadError}</p>
       </main>
@@ -120,7 +120,7 @@ function Profile() {
   }
 
   return (
-    <main>
+    <main className="panel">
       <h1>Profile</h1>
       <p>Signed in as {email}</p>
       <form onSubmit={handleSubmit} noValidate>
