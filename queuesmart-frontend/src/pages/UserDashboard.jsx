@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import QuickActionButton from "../components/QuickActionButton";
 import { api } from "../api";
 import { formatWait, servicesFrom } from "../queueDisplay";
+import { usePolling } from "../usePolling";
 
 const NOTIFICATIONS_SHOWN = 5;
 
@@ -27,8 +28,7 @@ function UserDashboard() {
   const [error, setError] = useState("");
   const [notificationError, setNotificationError] = useState("");
 
-  useEffect(() => {
-    async function load() {
+  const load = useCallback(async () => {
       try {
         const [statusData, servicesData, notificationData] = await Promise.all([
           api("/queue/status"),
@@ -56,9 +56,13 @@ function UserDashboard() {
       } finally {
         setLoading(false);
       }
-    }
-    load();
   }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  usePolling(load);
 
   async function markViewed(id) {
     try {

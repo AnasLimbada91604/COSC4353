@@ -1,4 +1,5 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
+import { LIVE_REFRESH_MS } from "../usePolling";
 import { MemoryRouter } from "react-router-dom";
 import { api } from "../api";
 import QueueStatus from "./QueueStatus";
@@ -53,5 +54,32 @@ describe("Queue Status", () => {
 
     expect(await screen.findByText("You're not in a queue right now.")).toBeInTheDocument();
     expect(screen.queryByText(/Estimated wait/)).not.toBeInTheDocument();
+  });
+
+  test("tells the user when an admin removed them", async () => {
+    renderWith({ inQueue: false, status: "removed", service: { id: 1, name: "Academic Advising" } });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "An admin removed you from the Academic Advising queue.",
+    );
+  });
+
+  test("picks up an admin's change without a reload", async () => {
+    jest.useFakeTimers();
+    api.mockResolvedValueOnce({ ...waiting, minutesPerPerson: 15, estimatedWaitMinutes: 75 });
+    api.mockResolvedValue({ inQueue: false, status: "removed", service: { id: 1, name: "Academic Advising" } });
+    render(
+      <MemoryRouter>
+        <QueueStatus />
+      </MemoryRouter>,
+    );
+    expect(await screen.findByText("You are #5 in line")).toBeInTheDocument();
+
+    await act(async () => {
+      jest.advanceTimersByTime(LIVE_REFRESH_MS);
+    });
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("An admin removed you");
+    jest.useRealTimers();
   });
 });

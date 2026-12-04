@@ -71,12 +71,16 @@ function findActiveEntry(userId) {
   return { entry, position: entry.position, serviceId: entry.serviceId };
 }
 
-// The user's most recent visit, whatever its status.
 function findLatestEntry(userId) {
   const row = getDb()
-    .prepare(`${ENTRY_COLUMNS} WHERE e.user_id = ? ORDER BY e.id DESC LIMIT 1`)
+    .prepare(`
+      SELECT e.id, e.user_id, q.service_id, e.position, e.priority, e.join_time, e.ended_at, e.status, e.end_reason
+      FROM queue_entry e
+      INNER JOIN queue q ON q.id = e.queue_id
+      WHERE e.user_id = ? ORDER BY e.id DESC LIMIT 1
+    `)
     .get(userId);
-  return row ? rowToEntry(row) : null;
+  return row ? { ...rowToEntry(row), endReason: row.end_reason } : null;
 }
 
 function joinQueue(userId, service) {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { priorityOptions } from "../data/priorities";
+import { usePolling } from "../usePolling";
 
 function ServiceManagement() {
 
@@ -34,6 +35,16 @@ function ServiceManagement() {
                 }
             });
     }, [navigate]);
+
+    usePolling(
+        () =>
+            api("/services")
+                .then((data) => setServices(data.services))
+                .catch(() => {
+                    // keep the last good list; the next refresh tries again
+                }),
+        { paused: isSaving || loadError !== "" },
+    );
 
     // change value of form field
     function handleChange(event) {

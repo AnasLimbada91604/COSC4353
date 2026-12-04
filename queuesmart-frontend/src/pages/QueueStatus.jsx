@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import QuickActionButton from "../components/QuickActionButton";
 import { api } from "../api";
 import { formatWait } from "../data/currentQueue";
+import { LIVE_REFRESH_MS, usePolling } from "../usePolling";
 
-const UPDATE_INTERVAL_MS = 10000;
 
 const STATUS_LABELS = {
   waiting: "Waiting",
@@ -47,12 +47,11 @@ function QueueStatus() {
     }
   }, [navigate]);
 
-  // Poll the API every interval instead of the old mock countdown.
+  // Load once, then keep reading the database so admin changes show up live.
   useEffect(() => {
     refresh();
-    const timer = setInterval(refresh, UPDATE_INTERVAL_MS);
-    return () => clearInterval(timer);
   }, [refresh]);
+  usePolling(refresh, { intervalMs: LIVE_REFRESH_MS });
 
   async function leaveQueue() {
     setConfirmingLeave(false);
@@ -82,6 +81,11 @@ function QueueStatus() {
             <h2>{queue.service.name}</h2>
             <p>It's your turn!</p>
             <p>{STATUS_MESSAGES.served}</p>
+          </>
+        ) : queue.status === "removed" ? (
+          <>
+            <h2>{queue.service.name}</h2>
+            <p role="alert">An admin removed you from the {queue.service.name} queue.</p>
           </>
         ) : (
           <p>You're not in a queue right now.</p>

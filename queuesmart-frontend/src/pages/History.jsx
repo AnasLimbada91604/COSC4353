@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { formatWait } from "../data/currentQueue";
+import { usePolling } from "../usePolling";
 
 function formatDate(isoTimestamp) {
   return new Date(isoTimestamp).toLocaleDateString("en-US", {
@@ -26,9 +27,12 @@ function History() {
   const [entries, setEntries] = useState(null);
   const [error, setError] = useState("");
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api("/history")
-      .then((data) => setEntries(data.history))
+      .then((data) => {
+        setEntries(data.history);
+        setError("");
+      })
       .catch((err) => {
         if (err.status === 401) {
           navigate("/login");
@@ -37,6 +41,12 @@ function History() {
         }
       });
   }, [navigate]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+  // A visit the admin serves or removes shows up here without a reload.
+  usePolling(load);
 
   const summary = entries ? averageServedWait(entries) : null;
 

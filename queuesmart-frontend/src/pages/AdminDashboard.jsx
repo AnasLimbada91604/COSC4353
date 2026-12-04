@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import ServiceCard from "../components/ServiceCard";
 import { api } from "../api";
+import { usePolling } from "../usePolling";
 
 function AdminDashboard() {
   const navigate = useNavigate();
@@ -40,6 +41,17 @@ function AdminDashboard() {
       active = false;
     };
   }, [navigate]);
+
+  // Queue lengths change as people join and get served, so keep the cards live.
+  usePolling(
+    () =>
+      api("/services")
+        .then((data) => setServices(data.services))
+        .catch(() => {
+          // Keep showing the last good data; the next refresh tries again.
+        }),
+    { paused: loading || forbidden },
+  );
 
   async function toggleQueue(serviceId) {
     const service = services.find((item) => item.id === serviceId);

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import QuickActionButton from "../components/QuickActionButton";
 import { api } from "../api";
 import { formatWait, servicesFrom } from "../queueDisplay";
+import { usePolling } from "../usePolling";
 
 function JoinQueue() {
   const navigate = useNavigate();
@@ -52,6 +53,19 @@ function JoinQueue() {
   useEffect(() => {
     loadPage();
   }, [loadPage]);
+
+ const refreshLive = useCallback(async () => {
+    await loadPage();
+    const serviceId = selectedIdRef.current;
+    if (serviceId == null) return;
+    try {
+      const nextEstimate = await api(`/queue/${serviceId}/estimate`);
+      setEstimate((current) => (selectedIdRef.current === serviceId ? nextEstimate : current));
+    } catch {
+      // The next refresh will try again.
+    }
+  }, [loadPage]);
+  usePolling(refreshLive, { paused: busy || confirmingLeave });
 
   // Fetch the wait estimate whenever a different service is picked.
   useEffect(() => {

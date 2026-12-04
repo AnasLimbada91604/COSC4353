@@ -71,6 +71,16 @@ router.get("/status", (req, res) => {
       servedAt: latest.endedAt,
     });
   }
+  // Tell the user an admin took them out of line, so their screen doesn't just go blank.
+  if (latest && latest.endReason === "removed") {
+    const service = findService(latest.serviceId);
+    return res.json({
+      inQueue: false,
+      status: "removed",
+      service: { id: service.id, name: service.name },
+      removedAt: latest.endedAt,
+    });
+  }
   return res.json({ inQueue: false });
 });
 

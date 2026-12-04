@@ -118,6 +118,32 @@ function idsOf(response) {
 }
 
 describe("DELETE /api/queue/:serviceId/entries/:entryId", () => {
+    test("tells the removed user why they're out of line", async () => {
+        const adminToken = await loginAs("admin");
+        const userToken = await loginAs("user", "priya@queuesmart.edu");
+        const joined = await send(base, "/api/queue/join", { method: "POST", token: userToken, body: { serviceId: 1 } });
+        assert.equal(joined.status, 201);
+
+        const line = await viewQueue(adminToken, 1);
+        const priya = line.body.queue.find((entry) => entry.name === "priya@queuesmart.edu");
+        assert.equal((await removeFromQueue(adminToken, 1, priya.id)).status, 200);
+
+        const status = await send(base, "/api/queue/status", { token: userToken });
+        assert.equal(status.body.inQueue, false);
+        assert.equal(status.body.status, "removed");
+        assert.equal(status.body.service.name, "Academic Advising");
+        assert.notEqual(status.body.removedAt, null);
+    });
+
+    test("a user who left on their own just shows as not in a queue", async () => {
+        const userToken = await loginAs("user", "priya@queuesmart.edu");
+        await send(base, "/api/queue/join", { method: "POST", token: userToken, body: { serviceId: 1 } });
+        await send(base, "/api/queue/leave", { method: "POST", token: userToken });
+
+        const status = await send(base, "/api/queue/status", { token: userToken });
+        assert.deepEqual(status.body, { inQueue: false });
+    });
+
     test("removes that person and returns the shorter line", async () => {
         const token = await loginAs("admin");
         const before = await viewQueue(token, 1);
