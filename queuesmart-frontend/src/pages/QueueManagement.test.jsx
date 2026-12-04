@@ -1,8 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { api } from "../api";
-import QueueManagement from "./QueueManagement";
+import QueueManagement, { REFRESH_INTERVAL_MS } from "./QueueManagement";
 
 jest.mock("../api", () => ({
     api: jest.fn(),
@@ -109,5 +109,48 @@ describe("Queue Management", () => {
         expect(await screen.findByRole("alert")).toHaveTextContent(
             "Only admins can manage queues. Log in with an admin account."
         );
+    });
+
+    describe("live refresh from the database", () => {
+        afterEach(() => {
+            jest.useRealTimers();
+        });
+
+        test("shows someone who joined without reloading the page", async () => {
+            jest.useFakeTimers();
+            const latecomer = { id: 13, name: "sam@queuesmart.edu", priority: "Medium", joinedAt, position: 3 };
+            api.mockResolvedValueOnce({ services });
+            api.mockResolvedValueOnce({ service: advising, queue: [walkIn, priya] });
+            api.mockResolvedValueOnce({ service: advising, queue: [walkIn, priya, latecomer] });
+
+            renderQueueManagement();
+            expect(await screen.findByRole("heading", { name: "Academic Advising: 2 in line" })).toBeInTheDocument();
+            expect(screen.getByText(/Live from the database, updated/)).toBeInTheDocument();
+
+            await act(async () => {
+                jest.advanceTimersByTime(REFRESH_INTERVAL_MS);
+            });
+
+            expect(await screen.findByRole("heading", { name: "Academic Advising: 3 in line" })).toBeInTheDocument();
+            expect(screen.getByText("sam@queuesmart.edu")).toBeInTheDocument();
+            expect(api).toHaveBeenLastCalledWith("/queue/1");
+        });
+
+        test("holds still while the admin is confirming a remove", async () => {
+            jest.useFakeTimers();
+            api.mockResolvedValueOnce({ services });
+            api.mockResolvedValue({ service: advising, queue: [walkIn, priya] });
+
+            renderQueueManagement();
+            const [removeWalkIn] = await screen.findAllByRole("button", { name: "Remove" });
+            fireEvent.click(removeWalkIn);
+            const callsWhileConfirming = api.mock.calls.length;
+
+            await act(async () => {
+                jest.advanceTimersByTime(REFRESH_INTERVAL_MS * 3);
+            });
+
+            expect(api.mock.calls.length).toBe(callsWhileConfirming);
+        });
     });
 });

@@ -10,6 +10,9 @@ function formatJoinedAt(isoString) {
 
 // queue logic lives in the backend; this screen only calls the API
 
+// how often the line is re-read from the database, so people who join show up without a reload
+export const REFRESH_INTERVAL_MS = 5000;
+
 function QueueManagement() {
     const navigate = useNavigate();
     const [services, setServices] = useState([]);
@@ -19,6 +22,7 @@ function QueueManagement() {
     const [notice, setNotice] = useState("");
     const [error, setError] = useState("");
     const [isBusy, setIsBusy] = useState(false);
+    const [lastUpdated, setLastUpdated] = useState(null);
 
     // double-check with the admin
     const [confirmingId, setConfirmingId] = useState(null);
@@ -52,6 +56,7 @@ function QueueManagement() {
             const data = await api(`/queue/${selectedServiceId}`);
             setServiceInfo(data.service);
             setQueue(data.queue);
+            setLastUpdated(new Date());
             setError("");
         } catch (err) {
             handleError(err);
@@ -62,6 +67,14 @@ function QueueManagement() {
     useEffect(() => {
         loadQueue();
     }, [loadQueue]);
+
+    // keep the line live from the database, but hold still while the admin is mid-action or answering a prompt
+    const isPaused = isBusy || confirmingId !== null || pendingMove !== null;
+    useEffect(() => {
+        if (isPaused) return undefined;
+        const timer = setInterval(loadQueue, REFRESH_INTERVAL_MS);
+        return () => clearInterval(timer);
+    }, [loadQueue, isPaused]);
 
     // only one prompt open at a time
     function clearPrompts() {
@@ -185,6 +198,11 @@ function QueueManagement() {
             {serviceInfo && (
                 <>
                     <h2>{serviceInfo.name}: {queue.length} in line</h2>
+                    {lastUpdated && (
+                        <p className="queueEntryMeta">
+                            Live from the database, updated {lastUpdated.toLocaleTimeString()}
+                        </p>
+                    )}
                     <p>Estimated wait for the last person: {Math.max(0, (queue.length - 1) * serviceInfo.duration)} min</p>
                 </>
             )}
