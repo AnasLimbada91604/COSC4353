@@ -88,6 +88,18 @@ describe("User Dashboard", () => {
     expect(api).toHaveBeenCalledWith("/queue/services");
   });
 
+  test("tells the user when an admin removed them", async () => {
+    mockApi({
+      status: { inQueue: false, status: "removed", service: { id: 1, name: "Academic Advising" } },
+    });
+
+    renderDashboard();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "An admin removed you from the Academic Advising queue.",
+    );
+  });
+
   test("tells a served user where they were served", async () => {
     mockApi({
       status: { inQueue: false, status: "served", service: { id: 1, name: "Academic Advising" } },

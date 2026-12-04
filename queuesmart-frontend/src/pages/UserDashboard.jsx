@@ -78,7 +78,17 @@ function UserDashboard() {
     }
   }
 
-  if (loading) {
+  const errorBanner = error ? (
+    <p role="alert">
+      {error}{" "}
+      {/token|sign in|log in|unauthorized/i.test(error) && (
+        <Link to="/login">Log in</Link>
+      )}
+    </p>
+  ) : null;
+
+  // The first load has nothing to show. A later refresh keeps the last good data.
+  if (loading && !status) {
     return (
       <main>
         <h1>User Dashboard</h1>
@@ -87,16 +97,11 @@ function UserDashboard() {
     );
   }
 
-  if (error) {
+  if (!status) {
     return (
       <main>
         <h1>User Dashboard</h1>
-        <p role="alert">
-          {error}{" "}
-          {/token|sign in|log in|unauthorized/i.test(error) && (
-            <Link to="/login">Log in</Link>
-          )}
-        </p>
+        {errorBanner}
       </main>
     );
   }
@@ -104,6 +109,7 @@ function UserDashboard() {
   return (
     <main>
       <h1>User Dashboard</h1>
+      {errorBanner}
 
       <h2>Your queue status</h2>
       {status.inQueue ? (
@@ -123,10 +129,12 @@ function UserDashboard() {
         </>
       ) : (
         <>
-          <p>
+          <p role={status.status === "removed" ? "alert" : undefined}>
             {status.status === "served"
               ? `You were served at ${status.service.name}. You're not in a queue right now.`
-              : "You're not in a queue right now."}
+              : status.status === "removed"
+                ? `An admin removed you from the ${status.service.name} queue.`
+                : "You're not in a queue right now."}
           </p>
           <QuickActionButton
             label="Join a queue"

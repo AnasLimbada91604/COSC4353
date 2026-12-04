@@ -56,6 +56,7 @@ function Reports() {
   const [serviceId, setServiceId] = useState("");
   const [rows, setRows] = useState(null);
   const [overall, setOverall] = useState(null);
+  const [shownReportId, setShownReportId] = useState("participation");
   const [error, setError] = useState("");
   const [forbidden, setForbidden] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -93,6 +94,7 @@ function Reports() {
         if (!active) return;
         setRows(report.rows);
         setOverall(report.overall || null);
+        setShownReportId("participation");
         setError("");
       })
       .catch((err) => {
@@ -115,10 +117,12 @@ function Reports() {
     event.preventDefault();
     setLoading(true);
     setError("");
+    const requestedId = reportId;
     try {
       const data = await api(reportPath());
       setRows(data.rows);
       setOverall(data.overall || null);
+      setShownReportId(requestedId);
     } catch (err) {
       if (!handleAccessError(err)) {
         setRows(null);
@@ -150,7 +154,7 @@ function Reports() {
     );
   }
 
-  const columns = COLUMNS[reportId];
+  const columns = COLUMNS[shownReportId];
   const tableRows = overall ? [...(rows || []), overall] : rows;
 
   return (

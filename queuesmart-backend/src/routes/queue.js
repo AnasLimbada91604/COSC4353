@@ -168,11 +168,16 @@ router.post("/:serviceId/serve", requireRole("admin"), (req, res) => {
   if (!service) {
     return res.status(404).json({ message: "Service not found." });
   }
-  const served = serveNext(service.id);
+  // Same transaction as the serve, so a failed notification can't leave the line changed
+  // while the admin sees an error and serves the next person by mistake.
+  const served = withTransaction(() => {
+    const next = serveNext(service.id);
+    if (next) notifyAlmostServed(service);
+    return next;
+  });
   if (!served) {
     return res.status(409).json({ message: "No one is waiting." });
   }
-  notifyAlmostServed(service);
   return res.json({ served });
 });
 // for qm screen, take someone out of line (recorded as a no-show for real users)
@@ -181,11 +186,14 @@ router.delete("/:serviceId/entries/:entryId", requireRole("admin"), (req, res) =
     if (!service) {
       return res.status(404).json({ message: "Service not found." });
     }
-    const removed = removeEntry(service.id, req.params.entryId);
+    const removed = withTransaction(() => {
+      const entry = removeEntry(service.id, req.params.entryId);
+      if (entry) notifyAlmostServed(service);
+      return entry;
+    });
     if (!removed) {
       return res.status(404).json({ message: "That person is not in this queue." });
     }
-    notifyAlmostServed(service);
     return res.json(adminQueueView(service));
   });
 // for qm screen, move someone up or down one spot
@@ -203,14 +211,17 @@ router.patch(
     if (!service) {
       return res.status(404).json({ message: "Service not found." });
     }
-    const result = moveEntry(service.id, req.params.entryId, req.body.direction);
+    const result = withTransaction(() => {
+      const moved = moveEntry(service.id, req.params.entryId, req.body.direction);
+      if (!moved.error) notifyAlmostServed(service);
+      return moved;
+    });
     if (result.error === "not-found") {
       return res.status(404).json({ message: "That person is not in this queue." });
     }
     if (result.error === "at-end") {
       return res.status(409).json({ message: `Can't move ${req.body.direction} any further.` });
     }
-    notifyAlmostServed(service);
     return res.json(adminQueueView(service));
   }
 );
@@ -230,11 +241,14 @@ router.patch(
       if (!service) {
         return res.status(404).json({ message: "Service not found." });
       }
-      const updated = setEntryPriority(service.id, req.params.entryId, req.body.priority);
+      const updated = withTransaction(() => {
+        const entry = setEntryPriority(service.id, req.params.entryId, req.body.priority);
+        if (entry) notifyAlmostServed(service);
+        return entry;
+      });
       if (!updated) {
         return res.status(404).json({ message: "That person is not in this queue." });
       }
-      notifyAlmostServed(service);
       return res.json(adminQueueView(service));
     }
 );

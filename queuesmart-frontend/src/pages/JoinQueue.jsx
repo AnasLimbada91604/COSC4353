@@ -169,6 +169,11 @@ function JoinQueue() {
         </p>
       )}
       {notice && <p role="status">{notice}</p>}
+      {!inQueue && status?.status === "removed" && (
+        <p role="status">
+          An admin removed you from the {status.service.name} queue.
+        </p>
+      )}
 
       {inQueue && (
         <section>

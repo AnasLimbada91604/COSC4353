@@ -28,6 +28,7 @@ function renderWith(status) {
 describe("Queue Status", () => {
   afterEach(() => {
     jest.clearAllMocks();
+    jest.useRealTimers();
   });
 
   test("shows a wait learned from recent visits", async () => {

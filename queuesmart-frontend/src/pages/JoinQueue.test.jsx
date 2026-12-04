@@ -105,6 +105,17 @@ describe("Join Queue", () => {
     expect(screen.getByText(/Estimated wait if you join now: 1 hr 15 min/)).toBeInTheDocument();
   });
 
+  test("tells the user when an admin removed them", async () => {
+    mockApi({
+      status: { inQueue: false, status: "removed", service: { id: 1, name: "Academic Advising" } },
+    });
+
+    renderJoinQueue();
+
+    expect(await screen.findByText("An admin removed you from the Academic Advising queue.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Join queue" })).toBeInTheDocument();
+  });
+
   test("shows the spot saved from an earlier visit when the page loads", async () => {
     mockApi({ status: inAdvising });
 

@@ -137,8 +137,11 @@ label:has(input[type="checkbox"]) {
 }
 
 form p {
-  color: #b00020;
   margin: 0.25rem 0 0;
+}
+
+form p:not([role="status"]) {
+  color: #b00020;
 }
 
 .service-card {
