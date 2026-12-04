@@ -9,6 +9,7 @@ const {
   estimateWaitMinutes,
   estimateServeAt,
   getQueueStatus,
+  minutesPerPersonFor,
 } = require("../logic/waitTime");
 const { findById } = require("../store/users");
 const { notifyJoined, notifyAlmostServed } = require("../logic/notifications");
@@ -19,13 +20,15 @@ router.use(authenticate);
 
 function buildStatus(found, now = new Date()) {
   const service = findService(found.serviceId);
+  const { minutesPerPerson, source } = minutesPerPersonFor(service);
   return {
     inQueue: true,
     service: { id: service.id, name: service.name, description: service.description },
     position: found.position,
-    minutesPerPerson: service.duration,
-    estimatedWaitMinutes: estimateWaitMinutes(found.position, service.duration),
-    estimatedServeAt: estimateServeAt(found.position, service.duration, now).toISOString(),
+    minutesPerPerson,
+    estimatedWaitMinutes: estimateWaitMinutes(found.position, minutesPerPerson),
+    estimatedServeAt: estimateServeAt(found.position, minutesPerPerson, now).toISOString(),
+    estimateSource: source,
     status: getQueueStatus(found.position),
     joinedAt: found.entry.joinedAt,
     updatedAt: now.toISOString(),
@@ -82,15 +85,14 @@ router.get("/:serviceId/estimate", (req, res) => {
     return res.status(404).json({ message: "Service not found." });
   }
   const peopleInLine = getQueue(service.id).length;
+  const { minutesPerPerson, source } = minutesPerPersonFor(service);
   return res.json({
     serviceId: service.id,
     isOpen: service.isOpen,
     peopleInLine,
-    minutesPerPerson: service.duration,
-    estimatedWaitMinutes: estimateWaitMinutes(
-      peopleInLine + 1,
-      service.duration,
-    ),
+    minutesPerPerson,
+    estimatedWaitMinutes: estimateWaitMinutes(peopleInLine + 1, minutesPerPerson),
+    estimateSource: source,
   });
 });
 

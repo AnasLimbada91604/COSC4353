@@ -11,6 +11,16 @@ function formatDate(isoTimestamp) {
   });
 }
 
+// Average minutes in line across the visits that ended with the user being served.
+function averageServedWait(entries) {
+  const served = entries.filter(
+    (entry) => entry.outcome === "Served" && entry.actualWaitMinutes !== null,
+  );
+  if (served.length === 0) return null;
+  const total = served.reduce((sum, entry) => sum + entry.actualWaitMinutes, 0);
+  return { minutes: Math.round(total / served.length), visits: served.length };
+}
+
 function History() {
   const navigate = useNavigate();
   const [entries, setEntries] = useState(null);
@@ -28,12 +38,20 @@ function History() {
       });
   }, [navigate]);
 
+  const summary = entries ? averageServedWait(entries) : null;
+
   return (
     <main>
       <h1>History</h1>
       {error && <p role="alert">{error}</p>}
       {!entries && !error && <p>Loading...</p>}
       {entries?.length === 0 && <p>You haven't joined any queues yet.</p>}
+      {summary && (
+        <p>
+          Average time in line when served: {formatWait(summary.minutes)} (
+          {summary.visits} {summary.visits === 1 ? "visit" : "visits"})
+        </p>
+      )}
       {entries?.map((entry) => (
         <article key={entry.id}>
           <h2>{entry.serviceName}</h2>

@@ -116,6 +116,20 @@ function getQueue(serviceId) {
   return lineFor(getDb(), Number(serviceId));
 }
 
+// The last `limit` people served at a service (walk-ins included), oldest first.
+function recentServedEntries(serviceId, limit) {
+  return getDb()
+    .prepare(`
+      ${ENTRY_COLUMNS}
+      WHERE q.service_id = ? AND e.status = 'served' AND e.ended_at IS NOT NULL
+      ORDER BY e.ended_at DESC, e.id DESC
+      LIMIT ?
+    `)
+    .all(Number(serviceId), limit)
+    .map(rowToEntry)
+    .reverse();
+}
+
 // place entry by priority -> back of its group, or front when atFront is true
 function insertByPriority(line, entry, atFront = false) {
   const rank = PRIORITY_RANK[entry.priority];
@@ -191,6 +205,7 @@ module.exports = {
   leaveQueue,
   serveNext,
   getQueue,
+  recentServedEntries,
   removeEntry,
   moveEntry,
   setEntryPriority,

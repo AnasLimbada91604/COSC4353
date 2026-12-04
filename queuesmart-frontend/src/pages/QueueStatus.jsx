@@ -18,6 +18,14 @@ const STATUS_MESSAGES = {
   served: "Please head to the service desk now.",
 };
 
+// Tells the user whether the estimate comes from real recent visits or the planned duration.
+function estimateNote({ estimateSource, minutesPerPerson }) {
+  if (estimateSource === "history") {
+    return `Based on how long recent visits actually took (about ${minutesPerPerson} min per person).`;
+  }
+  return `Based on the planned ${minutesPerPerson} min per person. This will adjust as more people are served.`;
+}
+
 function QueueStatus() {
   const navigate = useNavigate();
   const [queue, setQueue] = useState(null);
@@ -91,6 +99,7 @@ function QueueStatus() {
       <div aria-live="polite">
         <p>You are #{queue.position} in line</p>
         <p>Estimated wait: {formatWait(queue.estimatedWaitMinutes)}</p>
+        <p>{estimateNote(queue)}</p>
         <p>Status: {STATUS_LABELS[queue.status]}</p>
         <p>{STATUS_MESSAGES[queue.status]}</p>
       </div>

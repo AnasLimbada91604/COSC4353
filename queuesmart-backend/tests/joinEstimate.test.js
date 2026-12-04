@@ -56,6 +56,7 @@ describe("join estimate endpoint", () => {
       peopleInLine: 4,
       minutesPerPerson: 15,
       estimatedWaitMinutes: 75,
+      estimateSource: "configured",
     });
   });
 
