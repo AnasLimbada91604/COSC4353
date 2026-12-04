@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import ServiceCard from "../components/ServiceCard";
 import { api } from "../api";
 
@@ -8,6 +8,7 @@ function AdminDashboard() {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [forbidden, setForbidden] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -25,6 +26,7 @@ function AdminDashboard() {
           return;
         }
         if (err.status === 403) {
+          setForbidden(true);
           setError("Only admins can view the dashboard. Log in with an admin account.");
           return;
         }
@@ -73,6 +75,11 @@ function AdminDashboard() {
   return (
     <main>
       <h1>Admin Dashboard</h1>
+      {!forbidden && (
+        <p>
+          <Link to="/reports">Reports</Link>
+        </p>
+      )}
       {error && <p role="alert">{error}</p>}
       {!error && services.length === 0 && <p>No services yet.</p>}
       {services.map((service) => (

@@ -41,6 +41,7 @@ describe("Admin Dashboard", () => {
 
     expect(screen.getByText("Loading services...")).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Tutoring" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");
     expect(screen.queryByRole("heading", { name: "Academic Advising" })).not.toBeInTheDocument();
     expect(api).toHaveBeenCalledWith("/services");
   });
@@ -79,6 +80,7 @@ describe("Admin Dashboard", () => {
     expect(
       await screen.findByRole("alert")
     ).toHaveTextContent("Only admins can view the dashboard. Log in with an admin account.");
+    expect(screen.queryByRole("link", { name: "Reports" })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText("Loading services...")).not.toBeInTheDocument());
   });
 });

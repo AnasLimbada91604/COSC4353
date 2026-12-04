@@ -6,6 +6,7 @@ const serviceRoutes = require("./routes/services");
 const queueRoutes = require("./routes/queue");
 const historyRoutes = require("./routes/history");
 const notificationRoutes = require("./routes/notifications");
+const reportRoutes = require("./routes/reports");
 
 function createApp() {
   const app = express();
@@ -23,6 +24,7 @@ function createApp() {
   app.use("/api/queue", queueRoutes);
   app.use("/api/history", historyRoutes);
   app.use("/api/notifications", notificationRoutes);
+  app.use("/api/reports", reportRoutes);
 
   app.use((req, res) => {
     res.status(404).json({ message: "Not found." });

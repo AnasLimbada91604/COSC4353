@@ -15,6 +15,7 @@ import Profile from "./pages/Profile";
 import QueueStatus from "./pages/QueueStatus";
 import Register from "./pages/Register";
 import QueueManagment from "./pages/QueueManagement";
+import Reports from "./pages/Reports";
 import ServiceManagement from "./pages/ServiceManagement";
 
 function App() {
@@ -44,6 +45,7 @@ function App() {
         <Route path="/profile" element={<Profile />} />
         <Route path="/queue-management" element={<QueueManagment />} />
         <Route path="/service-management" element={<ServiceManagement />} />
+        <Route path="/reports" element={<Reports />} />
       </Routes>
     </BrowserRouter>
   );
